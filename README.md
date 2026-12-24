@@ -1,5 +1,9 @@
 # label-renderer
 
+[![crates.io version](https://img.shields.io/crates/v/label-renderer.svg)](https://crates.io/crates/label-renderer)
+[![Release workflow status](https://github.com/ruimo/label-renderer/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/ruimo/label-renderer/actions/workflows/release.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/ruimo/label-renderer.svg)](LICENSE)
+
 `label-renderer` is a printer-independent Rust library that lays out text and
 turns it into 1-bit raster data for tape labels. The caller supplies the tape
 geometry and resolution, positions the raster on the print head, and handles
