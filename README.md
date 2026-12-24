@@ -97,14 +97,14 @@ last byte are zero.
 ## Development
 
 ```sh
-cargo test --locked --all-features
+cargo test --all-features
 cargo doc --all-features --no-deps --open
 ```
 
 ## Releasing
 
-For a new version, update `version` in `Cargo.toml`, run `cargo check` to
-refresh `Cargo.lock`, and push both changes to `main` on GitHub.
+For a new version, update `version` in `Cargo.toml` and push the change to
+`main` on GitHub.
 
 On GitHub, open **Actions → Release → Run workflow** and select `main`.
 After the tests pass, the workflow tags that commit with `v` followed by the
