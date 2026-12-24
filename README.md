@@ -127,8 +127,9 @@ To also publish to crates.io, create a [crates.io API token][crate-token]
 with `publish-new` scope for the initial publication or `publish-update`
 scope for later versions. Save it as the `CARGO_REGISTRY_TOKEN` repository
 secret, then select **Publish to crates.io** when running the workflow.
-If only the crates.io job fails, use **Re-run failed jobs** after fixing the
-failure.
+After a stable version is published to crates.io, the workflow updates both
+dependency examples in this README on `main`. If publishing or updating
+the README fails, fix the issue and use **Re-run failed jobs**.
 
 [crate-token]: https://crates.io/settings/tokens
 

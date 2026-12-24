@@ -17,6 +17,8 @@ jobs:
     permissions:
       contents: write
     runs-on: ubuntu-latest
+    outputs:
+      stable_version: ${{ steps.create-release.outputs.stable_version }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -26,6 +28,7 @@ jobs:
         run: cargo test --all-features
 
       - name: Create tag and GitHub Release
+        id: create-release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -37,6 +40,8 @@ jobs:
           release_flags=()
           if [[ "${version%%+*}" == *-* ]]; then
             release_flags+=(--prerelease)
+          else
+            printf 'stable_version=%s\n' "${version%%+*}" >> "$GITHUB_OUTPUT"
           fi
 
           gh auth setup-git --hostname github.com
@@ -60,3 +65,47 @@ jobs:
         run: |
           : "${CARGO_REGISTRY_TOKEN:?Set the CARGO_REGISTRY_TOKEN repository secret to publish to crates.io}"
           cargo publish --all-features
+
+  update-readme:
+    needs: [release, publish-crate]
+    if: needs.release.outputs.stable_version != ''
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Update README dependency versions
+        shell: bash
+        env:
+          VERSION: ${{ needs.release.outputs.stable_version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          current_version="$(sed -nE 's/^label-renderer = "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' README.md)"
+          : "${current_version:?Could not find the version in the README installation example}"
+
+          # An older release or a retry must not downgrade the README.
+          newest_version="$(printf '%s\n' "$current_version" "$VERSION" | sort -V | tail -n 1)"
+          if [[ "$VERSION" != "$newest_version" ]]; then
+            exit 0
+          fi
+
+          sed -i -E \
+            -e "s/^label-renderer = \"[0-9.]+\"$/label-renderer = \"${VERSION}\"/" \
+            -e "s/^(label-renderer = \{ version = \")[0-9.]+/\1${VERSION}/" \
+            README.md
+          grep -Fxq "label-renderer = { version = \"${VERSION}\", features = [\"preview\"] }" README.md
+
+          if git diff --quiet -- README.md; then
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- README.md
+          git commit -m "Document label-renderer ${VERSION}"
+          gh auth setup-git --hostname github.com
+          git push origin HEAD:main
