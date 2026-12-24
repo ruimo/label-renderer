@@ -111,6 +111,15 @@ After the tests pass, the workflow tags that commit with `v` followed by the
 package version (for example, `v0.1.0`) and publishes a GitHub Release with
 generated release notes.
 
+To also publish to crates.io, create a [crates.io API token][crate-token]
+with `publish-new` scope for the initial publication or `publish-update`
+scope for later versions. Save it as the `CARGO_REGISTRY_TOKEN` repository
+secret, then select **Publish to crates.io** when running the workflow.
+If only the crates.io job fails, use **Re-run failed jobs** after fixing the
+failure.
+
+[crate-token]: https://crates.io/settings/tokens
+
 ## License
 
 - Library code: [Apache License 2.0](LICENSE)

@@ -2,13 +2,20 @@ name: Release
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_crate:
+        description: Publish to crates.io
+        type: boolean
+        default: false
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -34,4 +41,22 @@ jobs:
 
           gh auth setup-git --hostname github.com
           git push origin "${GITHUB_SHA}:refs/tags/${tag}"
-          gh release create "$tag" --verify-tag --generate-notes --title "$tag" "${release_flags[@]}"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --verify-tag --generate-notes --title "$tag" "${release_flags[@]}"
+          fi
+
+  publish-crate:
+    if: inputs.publish_crate
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Publish to crates.io
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: |
+          : "${CARGO_REGISTRY_TOKEN:?Set the CARGO_REGISTRY_TOKEN repository secret to publish to crates.io}"
+          cargo publish --locked --all-features
