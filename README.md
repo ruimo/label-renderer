@@ -23,11 +23,12 @@ the printer protocol and transport.
 
 ## Installation
 
-This library uses Rust edition 2024. Add it to your application's `Cargo.toml`:
+This library uses Rust edition 2024. Add the crates.io release to your
+application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-label-renderer = { git = "https://github.com/ruimo/label-renderer.git" }
+label-renderer = "0.1.0"
 ```
 
 For a local checkout next to your application, use
@@ -72,8 +73,15 @@ printing if all the text must fit on the label.
 
 ## SVG preview
 
-Add `features = ["preview"]` to the dependency entry. To save the bitmap from
-the example as an SVG, insert the following before `Ok(())`:
+Enable the `preview` feature in your `Cargo.toml`:
+
+```toml
+[dependencies]
+label-renderer = { version = "0.1.0", features = ["preview"] }
+```
+
+To save the bitmap from the example as an SVG, insert the following before
+`Ok(())`:
 
 ```rust
 let svg = label_renderer::preview::build_svg_preview(
