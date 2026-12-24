@@ -101,6 +101,16 @@ cargo test --locked --all-features
 cargo doc --all-features --no-deps --open
 ```
 
+## Releasing
+
+For a new version, update `version` in `Cargo.toml`, run `cargo check` to
+refresh `Cargo.lock`, and push both changes to `main` on GitHub.
+
+On GitHub, open **Actions → Release → Run workflow** and select `main`.
+After the tests pass, the workflow tags that commit with `v` followed by the
+package version (for example, `v0.1.0`) and publishes a GitHub Release with
+generated release notes.
+
 ## License
 
 - Library code: [Apache License 2.0](LICENSE)
