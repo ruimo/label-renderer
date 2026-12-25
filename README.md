@@ -28,7 +28,7 @@ application's `Cargo.toml`:
 
 ```toml
 [dependencies]
-label-renderer = "0.1.0"
+label-renderer = "0.1.1"
 ```
 
 For a local checkout next to your application, use
@@ -77,7 +77,7 @@ Enable the `preview` feature in your `Cargo.toml`:
 
 ```toml
 [dependencies]
-label-renderer = { version = "0.1.0", features = ["preview"] }
+label-renderer = { version = "0.1.1", features = ["preview"] }
 ```
 
 To save the bitmap from the example as an SVG, insert the following before
