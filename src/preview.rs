@@ -12,6 +12,10 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+// Each run uses five QPainterPath elements. Keep the path below Qt SVG's
+// 32,767-element limit.
+const MAX_RUNS_PER_PATH: usize = 6_000;
+
 /// Outcome of showing the preview.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PreviewResult {
@@ -113,11 +117,7 @@ pub fn build_svg_preview(
         );
     }
 
-    let _ = writeln!(
-        svg,
-        r#"<path fill="black" d="{}"/>"#,
-        ink_path(rows, total_bits)
-    );
+    write_ink_paths(&mut svg, rows, total_bits);
     let _ = writeln!(
         svg,
         r##"<rect x="0" y="0" width="{feed_len}" height="{total_bits}" fill="none" stroke="#808080" stroke-width="1" vector-effect="non-scaling-stroke"/>"##
@@ -126,10 +126,13 @@ pub fn build_svg_preview(
     svg
 }
 
-fn ink_path(rows: &[Vec<u8>], total_bits: usize) -> String {
+fn write_ink_paths(svg: &mut String, rows: &[Vec<u8>], total_bits: usize) {
     let mut path = String::new();
+    let mut runs = 0;
+    let mut last_blank = None;
     for (x, row) in rows.iter().enumerate() {
         let mut bit = 0;
+        let mut has_ink = false;
         while bit < total_bits {
             if !bit_is_set(row, bit) {
                 bit += 1;
@@ -142,12 +145,28 @@ fn ink_path(rows: &[Vec<u8>], total_bits: usize) -> String {
                 bit += 1;
             }
 
+            if runs == MAX_RUNS_PER_PATH {
+                // Prefer the last blank column so adjacent ink stays in one
+                // path when the preview is scaled.
+                let (end, flushed_runs) = last_blank.take().unwrap_or((path.len(), runs));
+                let _ = writeln!(svg, r#"<path fill="black" d="{}"/>"#, &path[..end]);
+                drop(path.drain(..end));
+                runs -= flushed_runs;
+            }
+
             let y = total_bits - bit;
             let h = bit - start;
             let _ = write!(path, "M{x} {y}h1v{h}h-1z");
+            runs += 1;
+            has_ink = true;
+        }
+        if !has_ink && runs > 0 {
+            last_blank = Some((path.len(), runs));
         }
     }
-    path
+    if !path.is_empty() {
+        let _ = writeln!(svg, r#"<path fill="black" d="{path}"/>"#);
+    }
 }
 
 fn bit_is_set(row: &[u8], bit: usize) -> bool {
@@ -227,9 +246,41 @@ mod tests {
     }
 
     #[test]
-    fn ink_path_groups_vertical_runs() {
+    fn ink_paths_group_vertical_runs() {
         let rows = vec![vec![0b0111_0000]];
-        assert_eq!(ink_path(&rows, 8), "M0 4h1v3h-1z");
+        let mut svg = String::new();
+        write_ink_paths(&mut svg, &rows, 8);
+        assert_eq!(svg.trim_end(), r#"<path fill="black" d="M0 4h1v3h-1z"/>"#);
+    }
+
+    #[test]
+    fn ink_paths_split_inside_a_column_when_needed() {
+        let total_bits = (MAX_RUNS_PER_PATH + 1) * 2;
+        let rows = vec![vec![0b1010_1010; total_bits.div_ceil(8)]];
+        let mut svg = String::new();
+        write_ink_paths(&mut svg, &rows, total_bits);
+
+        let paths: Vec<_> = svg.lines().collect();
+        assert_eq!(paths.len(), 2);
+        assert_eq!(paths[0].matches('M').count(), MAX_RUNS_PER_PATH);
+        assert!(paths[0].ends_with(r#"M0 3h1v1h-1z"/>"#));
+        assert_eq!(paths[1], r#"<path fill="black" d="M0 1h1v1h-1z"/>"#);
+    }
+
+    #[test]
+    fn ink_paths_prefer_a_blank_column() {
+        let mut rows = vec![vec![0b1000_0000]; MAX_RUNS_PER_PATH + 2];
+        let blank = MAX_RUNS_PER_PATH - 2;
+        rows[blank][0] = 0;
+        let mut svg = String::new();
+        write_ink_paths(&mut svg, &rows, 8);
+
+        let paths: Vec<_> = svg.lines().collect();
+        assert_eq!(paths.len(), 2);
+        assert_eq!(paths[0].matches('M').count(), blank);
+        assert!(paths[0].ends_with(&format!(r#"M{} 7h1v1h-1z"/>"#, blank - 1)));
+        assert!(paths[1].starts_with(&format!(r#"<path fill="black" d="M{} 7"#, blank + 1)));
+        assert_eq!(paths[1].matches('M').count(), 3);
     }
 
     #[test]
